@@ -52,6 +52,36 @@ export default function AIAssistantWidget({ onNavigateTab }) {
     '🏃 Show sports & fitness gear',
   ];
 
+  // Render **bold** segments cleanly without raw asterisks
+  const renderFormattedText = (text) => {
+    const parts = String(text).split(/(\*\*[^*]+\*\*)/g);
+    return parts.map((part, i) => {
+      if (part.startsWith('**') && part.endsWith('**')) {
+        return (
+          <strong key={i} className="font-bold">
+            {part.slice(2, -2)}
+          </strong>
+        );
+      }
+      return <React.Fragment key={i}>{part}</React.Fragment>;
+    });
+  };
+
+  // Match a token against product text, handling basic singular/plural forms
+  const tokenMatchesText = (token, text) => {
+    if (text.includes(token)) return true;
+    if (token.endsWith('ies') && token.length > 4) {
+      if (text.includes(token.slice(0, -3) + 'y')) return true;
+    }
+    if (token.endsWith('es') && token.length > 4) {
+      if (text.includes(token.slice(0, -2))) return true;
+    }
+    if (token.endsWith('s') && !token.endsWith('ss') && token.length > 3) {
+      if (text.includes(token.slice(0, -1))) return true;
+    }
+    return false;
+  };
+
   // Natural Language Intent Processor & Store Intelligence
   const processQuery = (queryText) => {
     const q = queryText.toLowerCase().trim();
@@ -71,114 +101,133 @@ export default function AIAssistantWidget({ onNavigateTab }) {
       }
 
       return {
-        text: `Found **${urgentItems.length} items** requiring immediate warehouse replenishment (${lowStockCount} Low Stock, ${outOfStockCount} Out of Stock):`,
-        products: urgentItems.slice(0, 4)
+        text: `Found **${urgentItems.length} item${urgentItems.length > 1 ? 's' : ''}** requiring immediate warehouse replenishment (${lowStockCount} Low Stock, ${outOfStockCount} Out of Stock):`,
+        products: urgentItems
       };
     }
 
-    // 2. Check for Store Shelf / Location Queries (e.g. "where is...", "location of...")
-    if (q.includes('where is') || q.includes('location') || q.includes('aisle') || q.includes('shelf') || q.includes('find the')) {
-      const matched = products.filter(p =>
-        q.includes(p.name.toLowerCase()) ||
-        p.name.toLowerCase().split(' ').some(word => word.length > 3 && q.includes(word)) ||
-        q.includes(p.sku.toLowerCase())
-      );
-
-      if (matched.length > 0) {
-        const item = matched[0];
-        return {
-          text: `**${item.name}** is located on the store floor at **${item.location || 'Aisle 1 - Bay A'}**. Currently **${item.stock} units** available at **₹${item.price.toLocaleString('en-IN')}**.`,
-          products: [item]
-        };
-      }
-    }
-
-    // 3. Check for Budget / Price Queries (e.g. "under 2000", "below 1500", "less than 3000")
-    const priceMatch = q.match(/(?:under|below|less than|<|within)\s*(?:rs\.?|inr|₹)?\s*(\d+)/i);
-    if (priceMatch) {
-      const maxPrice = parseInt(priceMatch[1], 10);
-      const budgetItems = products
-        .filter(p => p.price <= maxPrice)
-        .sort((a, b) => b.solds - a.solds);
-
-      if (budgetItems.length === 0) {
-        return {
-          text: `I couldn't find any items priced under **₹${maxPrice.toLocaleString('en-IN')}**. Our most affordable item is **${products[0]?.name}** at ₹${products[0]?.price.toLocaleString('en-IN')}.`,
-          products: []
-        };
-      }
-
-      return {
-        text: `Here are **${budgetItems.length} top-selling items** priced under **₹${maxPrice.toLocaleString('en-IN')}**:`,
-        products: budgetItems.slice(0, 4)
-      };
-    }
-
-    // 4. Check for Category Queries
-    const categoryMap = {
-      'electronic': 'Electronics & Accessories',
-      'headphone': 'Electronics & Accessories',
-      'earbud': 'Electronics & Accessories',
-      'charger': 'Electronics & Accessories',
-      'keyboard': 'Electronics & Accessories',
-      'apparel': 'Apparel & Footwear',
-      'clothing': 'Apparel & Footwear',
-      'hoodie': 'Apparel & Footwear',
-      'sneaker': 'Apparel & Footwear',
-      'shoe': 'Apparel & Footwear',
-      'jacket': 'Apparel & Footwear',
-      'kitchen': 'Home & Kitchen',
-      'tumbler': 'Home & Kitchen',
-      'air fryer': 'Home & Kitchen',
-      'lamp': 'Home & Kitchen',
-      'mug': 'Home & Kitchen',
-      'beauty': 'Beauty & Personal Care',
-      'serum': 'Beauty & Personal Care',
-      'cleanser': 'Beauty & Personal Care',
-      'lotion': 'Beauty & Personal Care',
-      'sport': 'Sports & Fitness',
-      'fitness': 'Sports & Fitness',
-      'yoga': 'Sports & Fitness',
-      'bottle': 'Sports & Fitness',
-      'gym': 'Sports & Fitness'
-    };
-
-    for (const [key, categoryName] of Object.entries(categoryMap)) {
-      if (q.includes(key)) {
-        const catItems = products.filter(p => p.category === categoryName);
-        return {
-          text: `Found **${catItems.length} products** in the **${categoryName}** collection:`,
-          products: catItems.slice(0, 4)
-        };
-      }
-    }
-
-    // 5. General Keyword Search across product names and SKUs
-    const directMatches = products.filter(p =>
-      p.name.toLowerCase().includes(q) ||
-      p.sku.toLowerCase().includes(q) ||
-      (p.category && p.category.toLowerCase().includes(q))
-    );
-
-    if (directMatches.length > 0) {
-      return {
-        text: `I found **${directMatches.length} matching product${directMatches.length > 1 ? 's' : ''}** for "${queryText}":`,
-        products: directMatches.slice(0, 4)
-      };
-    }
-
-    // 6. Business Overview & Metrics queries
-    if (q.includes('revenue') || q.includes('sales') || q.includes('valuation') || q.includes('total items')) {
+    // 2. Check for Business Overview & Metrics queries
+    if (
+      q.includes('revenue') ||
+      q.includes('valuation') ||
+      q.includes('total items') ||
+      q.includes('catalog size') ||
+      q.includes('sales summary')
+    ) {
       return {
         text: `Here is a quick snapshot of the store metrics:\n• **Catalog Size:** ${products.length} Active SKUs\n• **Inventory Valuation:** ₹${totalValuation.toLocaleString('en-IN')}\n• **Total Historical Revenue:** ₹${totalRevenue.toLocaleString('en-IN')}\n• **Low Stock Warnings:** ${lowStockCount} items need restock.`,
         products: []
       };
     }
 
-    // 7. Fallback helpful response
+    // 3. Check for Budget / Price Queries (e.g. "under ₹2,000", "below 1500", "less than 3000")
+    const priceMatch = q.match(/(?:under|below|less than|<|within)\s*(?:rs\.?|inr|₹)?\s*([\d,]+)/i);
+    if (priceMatch) {
+      const maxPrice = parseInt(priceMatch[1].replace(/,/g, ''), 10);
+      const budgetItems = products
+        .filter(p => Number(p.price) <= maxPrice)
+        .sort((a, b) => (b.solds || 0) - (a.solds || 0));
+
+      if (budgetItems.length === 0) {
+        return {
+          text: `Not found: There are no items priced under **₹${maxPrice.toLocaleString('en-IN')}** in the store catalog.`,
+          products: []
+        };
+      }
+
+      return {
+        text: `Found **${budgetItems.length} item${budgetItems.length > 1 ? 's' : ''}** priced under **₹${maxPrice.toLocaleString('en-IN')}**:`,
+        products: budgetItems.slice(0, 6)
+      };
+    }
+
+    // 4. Extract clean search tokens by removing conversational filler words
+    const stopWords = new Set([
+      'find', 'search', 'show', 'give', 'list', 'get', 'tell', 'what', 'which',
+      'where', 'is', 'are', 'was', 'were', 'the', 'a', 'an', 'any', 'do', 'you',
+      'we', 'have', 'has', 'got', 'there', 'stock', 'availability', 'available',
+      'in', 'on', 'at', 'of', 'for', 'to', 'price', 'cost', 'how', 'much',
+      'location', 'aisle', 'shelf', 'locate', 'check', 'please', 'pls', 'store',
+      'catalog', 'products', 'product', 'items', 'item', 'want', 'looking',
+      'buy', 'need', 'can', 'i', 'me', 'about', 'with', 'collection', 'gear',
+      'category', 'section', 'all'
+    ]);
+
+    const rawTokens = q
+      .replace(/[?!.,₹"'()&]/g, ' ')
+      .split(/\s+/)
+      .filter(Boolean);
+
+    const searchTokens = rawTokens.filter(t => !stopWords.has(t));
+
+    // Check if user is strictly asking for a Category (and not a specific product)
+    const categoryKeywords = [
+      { keywords: ['electronic', 'electronics', 'accessory', 'accessories'], category: 'Electronics & Accessories' },
+      { keywords: ['apparel', 'footwear', 'clothing', 'clothes'], category: 'Apparel & Footwear' },
+      { keywords: ['home', 'kitchen'], category: 'Home & Kitchen' },
+      { keywords: ['beauty', 'personal', 'care', 'skincare'], category: 'Beauty & Personal Care' },
+      { keywords: ['sport', 'sports', 'fitness'], category: 'Sports & Fitness' }
+    ];
+
+    const allCategoryWords = new Set(categoryKeywords.flatMap(c => c.keywords));
+    const isPureCategoryQuery =
+      searchTokens.length > 0 && searchTokens.every(t => allCategoryWords.has(t));
+
+    if (isPureCategoryQuery) {
+      const matchedCategoryObj = categoryKeywords.find(c =>
+        searchTokens.some(t => c.keywords.includes(t))
+      );
+      if (matchedCategoryObj) {
+        const catItems = products.filter(p => p.category === matchedCategoryObj.category);
+        if (catItems.length === 0) {
+          return {
+            text: `Not found: No products are currently listed in **${matchedCategoryObj.category}**.`,
+            products: []
+          };
+        }
+        return {
+          text: `Found **${catItems.length} product${catItems.length > 1 ? 's' : ''}** in **${matchedCategoryObj.category}**:`,
+          products: catItems
+        };
+      }
+    }
+
+    // 5. Specific Product / SKU / Shelf Location Search
+    if (searchTokens.length === 0) {
+      return {
+        text: `Please enter a product name, SKU (e.g., ELEC-101), or category to search our store.`,
+        products: []
+      };
+    }
+
+    const matchedProducts = products.filter((p) => {
+      const searchableText = `${p.name || ''} ${p.sku || ''}`.toLowerCase();
+      return searchTokens.every(token => tokenMatchesText(token, searchableText));
+    });
+
+    if (matchedProducts.length > 0) {
+      const isLocationQuery =
+        q.includes('where') || q.includes('location') || q.includes('aisle') || q.includes('shelf');
+
+      if (isLocationQuery && matchedProducts.length === 1) {
+        const item = matchedProducts[0];
+        const status = getProductStatus(item);
+        return {
+          text: `**${item.name}** is located at **${item.location || 'Aisle 1 - Bay A'}**. Status: **${status}** (**${item.stock} units**) • Price: **₹${Number(item.price).toLocaleString('en-IN')}**.`,
+          products: [item]
+        };
+      }
+
+      return {
+        text: `Found **${matchedProducts.length}** matching product${matchedProducts.length > 1 ? 's' : ''} for "${searchTokens.join(' ')}":`,
+        products: matchedProducts
+      };
+    }
+
+    // 6. Strict Not Found Response (No unrelated fallback items)
     return {
-      text: `I'm not completely sure about "${queryText}". Try asking for a product name (e.g. *Yoga Mat*, *Earbuds*), a category (*Electronics*, *Apparel*), or a budget filter (*"items under ₹2000"*).`,
-      products: products.slice(0, 2)
+      text: `**Not found:** No product matching "**${searchTokens.join(' ')}**" is available in our store catalog right now.`,
+      products: []
     };
   };
 
@@ -306,7 +355,7 @@ export default function AIAssistantWidget({ onNavigateTab }) {
                         : 'bg-white text-gray-800 rounded-bl-xs border border-gray-100 shadow-xs'
                     }`}
                   >
-                    <p className="whitespace-pre-line">{msg.text}</p>
+                    <p className="whitespace-pre-line">{renderFormattedText(msg.text)}</p>
                   </div>
 
                   {/* Product Recommendation Cards (if returned by AI) */}
@@ -352,7 +401,7 @@ export default function AIAssistantWidget({ onNavigateTab }) {
 
                               <div className="flex items-center justify-between text-[11px] mt-1">
                                 <span className="font-extrabold text-purple-700">
-                                  ₹{item.price.toLocaleString('en-IN')}
+                                  ₹{Number(item.price).toLocaleString('en-IN')}
                                 </span>
                                 <span className="text-gray-400 font-medium flex items-center gap-0.5 text-[10px]">
                                   <MapPin className="w-3 h-3 text-purple-500" />
