@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useInventory } from '../context/InventoryContext';
 import { Search, MapPin, AlertTriangle, CheckCircle2, XCircle, RefreshCw, Filter, Layers, Bell } from 'lucide-react';
 
-export default function StockCheckView() {
+export default function StockCheckView({ onAlertCreated }) {
   const { products, getProductStatus, lowStockCount, outOfStockCount } = useInventory();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
@@ -32,11 +32,30 @@ export default function StockCheckView() {
     return matchesSearch && matchesStatus && matchesCategory;
   });
 
-  const handleFlagRestock = (id, name) => {
+  const handleFlagRestock = async (item) => {
     setFlaggedItems(prev => ({
       ...prev,
-      [id]: true
+      [item.id]: true
     }));
+
+    try {
+      const token = sessionStorage.getItem('omni_token');
+      await fetch('/api/alerts/restock', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({
+          productId: item.id,
+          sku: item.sku,
+          productName: item.name
+        })
+      });
+      if (onAlertCreated) onAlertCreated();
+    } catch {
+      // Offline fallback already flagged in UI
+    }
   };
 
   const getStatusBadge = (status) => {
@@ -265,7 +284,7 @@ export default function StockCheckView() {
                   <div className="pt-2">
                     {status !== 'In Stock' && (
                       <button
-                        onClick={() => handleFlagRestock(p.id, p.name)}
+                        onClick={() => handleFlagRestock(p)}
                         disabled={isFlagged}
                         className={`w-full py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
                           isFlagged

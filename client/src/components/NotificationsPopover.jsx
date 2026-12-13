@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, ShoppingBag, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { X, AlertTriangle } from 'lucide-react';
 
 const defaultIndianActivities = [
   { id: 1, name: 'Rahul Verma', initials: 'RV', badgeBg: 'bg-purple-100 text-purple-700', item: 'Sony WH-1000XM5 Headphones', time: '12m ago' },
@@ -11,11 +11,13 @@ export default function NotificationsPopover({
   isOpen,
   onClose,
   activities = [],
+  restockAlerts = [],
   onClear
 }) {
   if (!isOpen) return null;
 
   const displayActivities = activities.length > 0 ? activities : defaultIndianActivities;
+  const totalBadge = (restockAlerts.length || 1) + Math.min(3, displayActivities.length);
 
   return (
     <div className="absolute right-4 sm:right-10 top-16 z-50 w-80 sm:w-96 bg-white rounded-3xl shadow-2xl border border-gray-100 overflow-hidden animate-fade-in">
@@ -23,7 +25,7 @@ export default function NotificationsPopover({
         <div className="flex items-center gap-2">
           <h4 className="font-bold text-sm text-gray-900">Notifications & Alerts</h4>
           <span className="text-[10px] font-bold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full">
-            3 New
+            {totalBadge} New
           </span>
         </div>
         <button
@@ -35,19 +37,38 @@ export default function NotificationsPopover({
       </div>
 
       <div className="p-3 max-h-80 overflow-y-auto space-y-2 text-xs">
-        {/* Low Stock Warning */}
-        <div className="p-3 rounded-2xl bg-amber-50 border border-amber-100 flex gap-3">
-          <div className="w-8 h-8 rounded-xl bg-amber-200/60 flex items-center justify-center text-amber-800 shrink-0">
-            <AlertTriangle className="w-4 h-4" />
+        {/* Live PostgreSQL Employee Restock Alerts */}
+        {restockAlerts.length > 0 ? (
+          restockAlerts.slice(0, 3).map((al) => (
+            <div key={al.id} className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-100 dark:border-amber-800/50 flex gap-3">
+              <div className="w-8 h-8 rounded-xl bg-amber-200/60 flex items-center justify-center text-amber-800 shrink-0">
+                <AlertTriangle className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <h5 className="font-bold text-amber-950 dark:text-amber-200 truncate">
+                  Restock Flagged • {al.sku}
+                </h5>
+                <p className="text-amber-800 dark:text-amber-300 text-[11px] mt-0.5">
+                  {al.product_name} flagged by {al.requested_by || 'Staff'}
+                </p>
+                <span className="text-[10px] text-amber-600 dark:text-amber-400 block mt-1">{al.time || 'Just now'}</span>
+              </div>
+            </div>
+          ))
+        ) : (
+          <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-100 dark:border-amber-800/50 flex gap-3">
+            <div className="w-8 h-8 rounded-xl bg-amber-200/60 flex items-center justify-center text-amber-800 shrink-0">
+              <AlertTriangle className="w-4 h-4" />
+            </div>
+            <div>
+              <h5 className="font-bold text-amber-950 dark:text-amber-200">Low Inventory Alert</h5>
+              <p className="text-amber-800 dark:text-amber-300 text-[11px] mt-0.5">
+                65W USB-C GaN Fast Charger dropped to 8 units. Automated reorder suggested.
+              </p>
+              <span className="text-[10px] text-amber-600 dark:text-amber-400 block mt-1">10 mins ago</span>
+            </div>
           </div>
-          <div>
-            <h5 className="font-bold text-amber-950">Low Inventory Alert</h5>
-            <p className="text-amber-800 text-[11px] mt-0.5">
-              USB-C Fast Charging Cable stock dropped to 8 units. Automated reorder suggested.
-            </p>
-            <span className="text-[10px] text-amber-600 block mt-1">10 mins ago</span>
-          </div>
-        </div>
+        )}
 
         {/* Live Purchase Events */}
         {displayActivities.slice(0, 3).map((act) => {
@@ -74,7 +95,7 @@ export default function NotificationsPopover({
       <div className="p-3 border-t border-gray-100 bg-gray-50/50 flex items-center justify-between text-xs">
         <button
           onClick={onClear}
-          className="text-purple-700 font-bold hover:underline cursor-pointer"
+          className="text-purple-700 dark:text-purple-400 font-bold hover:underline cursor-pointer"
         >
           Mark all as read
         </button>

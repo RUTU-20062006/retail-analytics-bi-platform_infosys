@@ -9,9 +9,15 @@ export default function MetricCards({
 }) {
   const [hoveredBar, setHoveredBar] = useState(null);
 
-  const displayRevenue = totalRevenue > 0
-    ? `₹ ${totalRevenue.toLocaleString('en-IN')}`
-    : '₹ 14,29,900';
+  const displayRevenue = kpis?.totalRevenue?.formatted
+    ? kpis.totalRevenue.formatted
+    : totalRevenue > 0
+      ? `₹ ${totalRevenue.toLocaleString('en-IN')}`
+      : '₹ 14,29,900';
+
+  const displayRevenueSub = kpis?.totalRevenue?.lastMonthFormatted || '₹ 13,85,400 last month';
+  const displayOrdersCount = kpis?.totalOrders?.formatted || '7,412';
+  const displayOrdersSub = kpis?.totalOrders?.lastMonthFormatted || '13,590 store visits this month';
 
   const revenueData = kpis?.totalRevenue?.chart || [
     { month: 'Mar', value: 38 },
@@ -69,7 +75,7 @@ export default function MetricCards({
             </span>
           </div>
           <p className="text-xs text-gray-400 mt-0.5 font-medium">
-            ₹ 13,85,400 last month
+            {displayRevenueSub}
           </p>
         </div>
 
@@ -173,14 +179,14 @@ export default function MetricCards({
           <span className="text-sm font-medium text-gray-600">Total Orders</span>
           <div className="flex items-center gap-2 mt-1">
             <span className="text-[26px] font-bold text-gray-900 tracking-tight">
-              7,412
+              {displayOrdersCount}
             </span>
             <span className="bg-[#18181b] text-white text-[11px] font-semibold px-2 py-0.5 rounded-full">
               +8,9%
             </span>
           </div>
           <p className="text-xs text-gray-400 mt-0.5 font-medium">
-            13,590 store visits this month
+            {displayOrdersSub}
           </p>
         </div>
 

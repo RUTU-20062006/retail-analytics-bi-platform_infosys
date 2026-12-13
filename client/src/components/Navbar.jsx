@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Search, Bell, LogOut, ArrowLeftRight } from 'lucide-react';
+import { useTheme } from '../context/ThemeContext';
+import { Search, Bell, LogOut, ArrowLeftRight, Sun, Moon } from 'lucide-react';
 
 export default function Navbar({
   activeTab,
@@ -11,6 +12,7 @@ export default function Navbar({
   unreadCount = 3
 }) {
   const { user, isAdmin, isEmployee, logout, switchRole } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
 
   // Tabs configured by Role
@@ -112,6 +114,15 @@ export default function Navbar({
         >
           <ArrowLeftRight className="w-3.5 h-3.5" />
           <span>Switch to {isAdmin ? 'Employee' : 'Admin'}</span>
+        </button>
+
+        {/* Dark / Light Theme Toggle */}
+        <button
+          onClick={toggleTheme}
+          className="w-10 h-10 rounded-full border border-gray-200 flex items-center justify-center text-gray-600 hover:text-gray-900 hover:bg-gray-50 transition cursor-pointer"
+          title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+        >
+          {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
         </button>
 
         {/* Search Button */}

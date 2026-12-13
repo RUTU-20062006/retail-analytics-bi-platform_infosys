@@ -9,7 +9,7 @@ export default function Header({
   onExport
 }) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
-  const periods = ['Today', 'Last 7 days', 'This month', 'Last quarter', 'This year'];
+  const periods = ['Today', 'Last 7 days', 'This month', 'Last quarter', 'This year', 'All time'];
 
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-4 mb-6">

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { InventoryProvider, useInventory } from './context/InventoryContext';
+import { ThemeProvider } from './context/ThemeContext';
 import Navbar from './components/Navbar';
 import Header from './components/Header';
 import MetricCards from './components/MetricCards';
@@ -28,9 +29,10 @@ function DashboardContent() {
   const { products, addProduct, lowStockCount, totalRevenue } = useInventory();
 
   const [activeTab, setActiveTab] = useState('overview');
-  const [selectedPeriod, setSelectedPeriod] = useState('This month');
+  const [selectedPeriod, setSelectedPeriod] = useState('All time');
   const [overviewData, setOverviewData] = useState(null);
   const [orders, setOrders] = useState([]);
+  const [restockAlerts, setRestockAlerts] = useState([]);
 
   // Modals
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -40,27 +42,41 @@ function DashboardContent() {
   const [isNewProductOpen, setIsNewProductOpen] = useState(false);
 
   // Fetch initial data if backend is running (graceful fallback if offline)
-  const fetchData = async () => {
+  const fetchAlerts = async () => {
     try {
-      const ovRes = await fetch('/api/overview').catch(() => null);
+      const res = await fetch('/api/alerts/restock').catch(() => null);
+      if (res && res.ok) {
+        const json = await res.json();
+        if (Array.isArray(json)) setRestockAlerts(json);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const fetchData = async (period = selectedPeriod) => {
+    try {
+      const ovRes = await fetch(`/api/overview?period=${encodeURIComponent(period)}`).catch(() => null);
       if (ovRes && ovRes.ok) {
         const ovJson = await ovRes.json();
         setOverviewData(ovJson);
       }
 
-      const ordRes = await fetch('/api/orders').catch(() => null);
+      const ordRes = await fetch(`/api/orders?page=1&limit=20&period=${encodeURIComponent(period)}`).catch(() => null);
       if (ordRes && ordRes.ok) {
         const ordJson = await ordRes.json();
-        setOrders(ordJson);
+        setOrders(Array.isArray(ordJson) ? ordJson : ordJson.orders || []);
       }
+
+      await fetchAlerts();
     } catch {
       // Standalone frontend mode
     }
   };
 
   useEffect(() => {
-    fetchData();
-  }, []);
+    fetchData(selectedPeriod);
+  }, [selectedPeriod]);
 
   // When switching to employee, if on an admin-only tab, gently redirect to stock-check
   useEffect(() => {
@@ -69,14 +85,33 @@ function DashboardContent() {
     }
   }, [isEmployee, activeTab]);
 
-  // Handle adding order in frontend
-  const handleAddOrder = (newOrderData) => {
+  // Handle adding order in frontend & sync with PostgreSQL
+  const handleAddOrder = async (newOrderData) => {
     const fakeOrder = {
       id: `ORD-${7415 + orders.length}`,
       ...newOrderData,
+      status: 'Processing',
       date: 'Just now'
     };
     setOrders(prev => [fakeOrder, ...prev]);
+
+    try {
+      const token = sessionStorage.getItem('omni_token');
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify(newOrderData)
+      });
+      if (res.ok) {
+        const saved = await res.json();
+        setOrders(prev => [saved, ...prev.filter(o => o.id !== fakeOrder.id)]);
+      }
+    } catch {
+      // Offline fallback already updated state
+    }
   };
 
   // If unauthenticated, display Login View
@@ -108,9 +143,10 @@ function DashboardContent() {
         <Navbar
           activeTab={activeTab}
           setActiveTab={setActiveTab}
-          orderCount={orders.length > 0 ? orders.length : 5}
+          orderCount={overviewData?.kpis?.totalOrders?.value || (orders.length > 0 ? orders.length : 5)}
           onOpenSearch={() => setIsSearchOpen(true)}
           onOpenNotifications={() => setIsNotificationsOpen(true)}
+          unreadCount={(restockAlerts.length || 1) + 2}
         />
 
         {/* Subheader with title and export */}
@@ -195,7 +231,7 @@ function DashboardContent() {
               </div>
             )}
 
-            {activeTab === 'stock-check' && <StockCheckView />}
+            {activeTab === 'stock-check' && <StockCheckView onAlertCreated={fetchAlerts} />}
 
             {activeTab === 'products' && (
               <ProductsView
@@ -203,11 +239,12 @@ function DashboardContent() {
               />
             )}
 
-            {activeTab === 'analytics' && <AnalyticsView />}
+            {activeTab === 'analytics' && <AnalyticsView selectedPeriod={selectedPeriod} />}
 
             {activeTab === 'orders' && (
               <OrdersView
                 orders={orders.length > 0 ? orders : []}
+                selectedPeriod={selectedPeriod}
                 onOpenNewOrderModal={() => setIsNewOrderOpen(true)}
               />
             )}
@@ -226,6 +263,7 @@ function DashboardContent() {
         isOpen={isNotificationsOpen}
         onClose={() => setIsNotificationsOpen(false)}
         activities={overviewData?.lastActivity || []}
+        restockAlerts={restockAlerts}
         onClear={() => setIsNotificationsOpen(false)}
       />
 
@@ -259,17 +297,22 @@ function DashboardContent() {
       />
 
       {/* Floating AI Store Assistant Bot (Mentor's Request) */}
-      <AIAssistantWidget onNavigateTab={(tab) => setActiveTab(tab)} />
+      <AIAssistantWidget
+        onNavigateTab={(tab) => setActiveTab(tab)}
+        totalOrders={overviewData?.kpis?.totalOrders?.value || orders.length}
+      />
     </div>
   );
 }
 
 export default function App() {
   return (
-    <AuthProvider>
-      <InventoryProvider>
-        <DashboardContent />
-      </InventoryProvider>
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <InventoryProvider>
+          <DashboardContent />
+        </InventoryProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }

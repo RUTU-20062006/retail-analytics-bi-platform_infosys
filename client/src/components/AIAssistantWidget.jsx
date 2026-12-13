@@ -18,8 +18,8 @@ import {
   Tag
 } from 'lucide-react';
 
-export default function AIAssistantWidget({ onNavigateTab }) {
-  const { products, getProductStatus, lowStockCount, outOfStockCount, totalValuation, totalRevenue } = useInventory();
+export default function AIAssistantWidget({ onNavigateTab, totalOrders = 256 }) {
+  const { products, getProductStatus, lowStockCount, outOfStockCount, totalValuation, totalRevenue, categorySummary } = useInventory();
   const { user, isAdmin } = useAuth();
 
   const [isOpen, setIsOpen] = useState(false);
@@ -106,16 +106,35 @@ export default function AIAssistantWidget({ onNavigateTab }) {
       };
     }
 
-    // 2. Check for Business Overview & Metrics queries
+    // 2. Check for Business Overview, Orders & Category Margin queries
+    if (
+      q.includes('highest margin') ||
+      q.includes('top category') ||
+      q.includes('best category') ||
+      q.includes('profit margin')
+    ) {
+      const sorted = [...(categorySummary || [])].sort((a, b) => b.margin - a.margin);
+      const top = sorted[0];
+      if (top) {
+        return {
+          text: `**${top.name}** currently delivers the highest profit margin at **${top.margin}%**, generating **₹${Number(top.revenue).toLocaleString('en-IN')}** across **${top.sales} units sold**.`,
+          products: []
+        };
+      }
+    }
+
     if (
       q.includes('revenue') ||
       q.includes('valuation') ||
       q.includes('total items') ||
       q.includes('catalog size') ||
-      q.includes('sales summary')
+      q.includes('sales summary') ||
+      q.includes('how many orders') ||
+      q.includes('total orders') ||
+      q.includes('kaggle')
     ) {
       return {
-        text: `Here is a quick snapshot of the store metrics:\n• **Catalog Size:** ${products.length} Active SKUs\n• **Inventory Valuation:** ₹${totalValuation.toLocaleString('en-IN')}\n• **Total Historical Revenue:** ₹${totalRevenue.toLocaleString('en-IN')}\n• **Low Stock Warnings:** ${lowStockCount} items need restock.`,
+        text: `Here is a live snapshot of your store intelligence:\n• **Catalog Size:** ${products.length} Active SKUs\n• **Total Orders Recorded:** ${Number(totalOrders).toLocaleString('en-IN')} orders\n• **Inventory Valuation:** ₹${totalValuation.toLocaleString('en-IN')}\n• **Store Revenue:** ₹${totalRevenue.toLocaleString('en-IN')}\n• **Low Stock Warnings:** ${lowStockCount} items need restock.`,
         products: []
       };
     }

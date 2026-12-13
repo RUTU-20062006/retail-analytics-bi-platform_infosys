@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { useAuth, DEMO_CREDENTIALS } from '../context/AuthContext';
-import { ShieldCheck, UserCheck, Lock, Mail, ArrowRight, Eye, EyeOff, AlertCircle } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
+import { ShieldCheck, UserCheck, Lock, Mail, ArrowRight, Eye, EyeOff, AlertCircle, Sun, Moon } from 'lucide-react';
 
 export default function LoginView() {
   const { login, targetRole, setTargetRole } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
   const [selectedRole, setSelectedRole] = useState(targetRole || 'admin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -29,26 +31,34 @@ export default function LoginView() {
     setErrorMessage('');
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMessage('');
     setIsSubmitting(true);
 
-    setTimeout(() => {
-      const result = login(selectedRole, email, password);
-      setIsSubmitting(false);
-      if (!result.success) {
-        setErrorMessage(result.error);
-      }
-    }, 250);
+    const result = await login(selectedRole, email, password);
+    setIsSubmitting(false);
+    if (!result.success) {
+      setErrorMessage(result.error);
+    }
   };
 
   return (
     <div className="min-h-screen bg-[#f0f2f8] p-4 sm:p-8 flex items-center justify-center font-sans">
       {/* Outer Card */}
-      <div className="w-full max-w-md bg-white rounded-3xl shadow-xl shadow-slate-200/60 border border-slate-200/80 p-8 sm:p-10 relative overflow-hidden transition-all">
+      <div className="w-full max-w-md bg-white rounded-3xl shadow-xl shadow-slate-200/60 dark:shadow-black/40 border border-slate-200/80 p-8 sm:p-10 relative overflow-hidden transition-all">
         {/* Subtle accent line at top */}
         <div className="absolute top-0 inset-x-0 h-1.5 bg-linear-to-r from-[#6c5ce7] via-[#8b5cf6] to-[#f472b6]" />
+
+        {/* Dark / Light Theme Toggle */}
+        <button
+          type="button"
+          onClick={toggleTheme}
+          title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          className="absolute top-5 right-5 w-9 h-9 rounded-full border border-slate-200 flex items-center justify-center text-slate-500 hover:text-purple-600 hover:bg-slate-50 transition cursor-pointer"
+        >
+          {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
+        </button>
 
         {/* Brand Header */}
         <div className="text-center mb-8">

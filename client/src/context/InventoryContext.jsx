@@ -274,11 +274,30 @@ export const INITIAL_PRODUCTS = [
   }
 ];
 
+function getAuthHeaders(extra = {}) {
+  const token = sessionStorage.getItem('omni_token');
+  return {
+    ...extra,
+    ...(token ? { Authorization: `Bearer ${token}` } : {})
+  };
+}
+
+function normalizeProduct(p) {
+  return {
+    ...p,
+    price: Number(p.price) || 0,
+    cost: Number(p.cost) || 0,
+    stock: Number(p.stock) || 0,
+    reorderLevel: Number(p.reorderLevel ?? p.reorder_level ?? 15),
+    solds: Number(p.solds) || 0,
+  };
+}
+
 export function InventoryProvider({ children }) {
   const [products, setProducts] = useState(() => {
     try {
       const saved = localStorage.getItem('omni_retail_catalog_inr_v3');
-      return saved ? JSON.parse(saved) : INITIAL_PRODUCTS;
+      return saved ? JSON.parse(saved).map(normalizeProduct) : INITIAL_PRODUCTS;
     } catch {
       return INITIAL_PRODUCTS;
     }
@@ -292,7 +311,7 @@ export function InventoryProvider({ children }) {
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data) && data.length > 0) {
-            setProducts(data);
+            setProducts(data.map(normalizeProduct));
           }
         }
       } catch {
@@ -335,12 +354,19 @@ export function InventoryProvider({ children }) {
 
     setProducts(prev => [itemWithId, ...prev]);
 
-    // Async sync with backend API
+    // Async sync with backend API (JWT protected)
     fetch('/api/products', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(itemWithId)
-    }).catch(() => {});
+    })
+      .then(res => (res.ok ? res.json() : null))
+      .then(saved => {
+        if (saved && saved.id) {
+          setProducts(prev => prev.map(p => (p.id === itemWithId.id ? normalizeProduct(saved) : p)));
+        }
+      })
+      .catch(() => {});
 
     return itemWithId;
   };
@@ -359,10 +385,10 @@ export function InventoryProvider({ children }) {
             reorderLevel: updatedFields.reorderLevel !== undefined ? parseInt(updatedFields.reorderLevel, 10) : item.reorderLevel,
           };
 
-          // Async sync with backend API
+          // Async sync with backend API (JWT protected)
           fetch(`/api/products/${id}`, {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
+            headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify(updated)
           }).catch(() => {});
 
@@ -377,9 +403,10 @@ export function InventoryProvider({ children }) {
   const deleteProduct = (id) => {
     setProducts(prev => prev.filter(item => item.id !== id));
 
-    // Async sync with backend API
+    // Async sync with backend API (JWT protected)
     fetch(`/api/products/${id}`, {
-      method: 'DELETE'
+      method: 'DELETE',
+      headers: getAuthHeaders()
     }).catch(() => {});
   };
 
@@ -395,10 +422,10 @@ export function InventoryProvider({ children }) {
       })
     );
 
-    // Async sync with backend API
+    // Async sync with backend API (JWT protected)
     fetch(`/api/products/${id}/stock`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ delta })
     }).catch(() => {});
   };

@@ -27,10 +27,11 @@ export function AuthProvider({ children }) {
   // Always start unauthenticated so the login screen appears first
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [user, setUser] = useState(null);
+  const [token, setToken] = useState(null);
   const [targetRole, setTargetRole] = useState('admin');
 
-  // Login with credentials verification
-  const login = (role, email, password) => {
+  // Login via Backend JWT/bcrypt endpoint with seamless offline fallback
+  const login = async (role, email, password) => {
     if (!email || !password) {
       return { success: false, error: 'Please enter both email and password.' };
     }
@@ -38,7 +39,32 @@ export function AuthProvider({ children }) {
     const cleanEmail = email.trim().toLowerCase();
     const cleanPass = password.trim();
 
-    // Verify credentials
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role, email: cleanEmail, password: cleanPass })
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.token && data.user) {
+        sessionStorage.setItem('omni_token', data.token);
+        setToken(data.token);
+        setUser(data.user);
+        setIsAuthenticated(true);
+        return { success: true };
+      }
+
+      if (res.status === 401 || res.status === 403 || res.status === 429) {
+        return {
+          success: false,
+          error: data.error || 'Invalid credentials. Please verify your email and password.'
+        };
+      }
+    } catch {
+      // Backend offline -> fallback to local credential check
+    }
+
     if (role === 'admin') {
       if (cleanEmail !== DEMO_CREDENTIALS.admin.email.toLowerCase() || cleanPass !== DEMO_CREDENTIALS.admin.password) {
         return {
@@ -66,8 +92,10 @@ export function AuthProvider({ children }) {
     return { success: false, error: 'Unknown role selected.' };
   };
 
-  // Logout returns to login screen
+  // Logout returns to login screen and clears JWT token
   const logout = () => {
+    sessionStorage.removeItem('omni_token');
+    setToken(null);
     setIsAuthenticated(false);
     setUser(null);
   };
@@ -75,6 +103,8 @@ export function AuthProvider({ children }) {
   // Switch role prompts for credentials on login screen
   const switchRole = (newRole) => {
     const nextRole = newRole || (user?.role === 'admin' ? 'employee' : 'admin');
+    sessionStorage.removeItem('omni_token');
+    setToken(null);
     setTargetRole(nextRole);
     setIsAuthenticated(false);
     setUser(null);
@@ -84,6 +114,7 @@ export function AuthProvider({ children }) {
     <AuthContext.Provider
       value={{
         user,
+        token,
         isAuthenticated,
         targetRole,
         setTargetRole,
