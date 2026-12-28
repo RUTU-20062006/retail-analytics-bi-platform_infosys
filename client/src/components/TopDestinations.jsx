@@ -18,7 +18,7 @@ export default function TopDestinations({ destinations = [], totalOrders = 271, 
       <div className="flex items-center justify-between mb-4">
         <div>
           <h3 className="text-base font-bold text-gray-900">Top destinations</h3>
-          <p className="text-[11px] text-gray-400 font-medium">Pan-India retail order volume</p>
+          <p className="text-[11px] text-gray-400 font-medium">Top retail order regions</p>
         </div>
         <button
           onClick={onSeeAll}

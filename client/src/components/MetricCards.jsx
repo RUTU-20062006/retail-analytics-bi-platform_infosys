@@ -150,7 +150,7 @@ export default function MetricCards({
               return (
                 <div
                   key={`${item.month}-${idx}`}
-                  className="flex-1 flex flex-col items-center group relative cursor-pointer"
+                  className="flex-1 flex flex-col items-center justify-end h-full group relative cursor-pointer"
                   onMouseEnter={() => setHoveredBar(idx)}
                   onMouseLeave={() => setHoveredBar(null)}
                 >
@@ -159,7 +159,7 @@ export default function MetricCards({
                       {item.month}: ₹ {Number(barAmount).toLocaleString('en-IN')}
                     </div>
                   )}
-                  <div className="w-full flex justify-center">
+                  <div className="w-full flex justify-center items-end h-full">
                     <div
                       style={{ height: heightPercent }}
                       className={`w-full max-w-[14px] bg-[#6c5ce7] rounded-t-sm transition-all duration-200 ${
