@@ -6,6 +6,7 @@ export default function SearchModal({
   onClose,
   products = [],
   orders = [],
+  isAdmin = false,
   onSelectTab
 }) {
   const [query, setQuery] = useState('');
@@ -74,7 +75,11 @@ export default function SearchModal({
                     {matchedProducts.map(p => (
                       <div
                         key={p.id}
-                        onClick={() => { onSelectTab('products'); onClose(); }}
+                        onClick={() => {
+                          onSelectTab(isAdmin ? 'products' : 'stock-check');
+                          setQuery('');
+                          onClose();
+                        }}
                         className="flex items-center justify-between p-2 rounded-xl hover:bg-purple-50 hover:text-purple-900 transition cursor-pointer"
                       >
                         <div className="flex items-center gap-2.5">
@@ -99,7 +104,11 @@ export default function SearchModal({
                     {matchedOrders.map(o => (
                       <div
                         key={o.id}
-                        onClick={() => { onSelectTab('orders'); onClose(); }}
+                        onClick={() => {
+                          onSelectTab('orders');
+                          setQuery('');
+                          onClose();
+                        }}
                         className="flex items-center justify-between p-2 rounded-xl hover:bg-purple-50 hover:text-purple-900 transition cursor-pointer"
                       >
                         <div className="flex items-center gap-2.5">

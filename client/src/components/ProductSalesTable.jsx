@@ -76,7 +76,7 @@ export default function ProductSalesTable({ products = [], onSeeAll }) {
       )}
 
       <div className="pt-2 text-[11px] text-gray-400 font-medium">
-        {products.length > 0 ? `${products.length} products on file` : 'Milestone 1 clean state'}
+        {products.length > 0 ? `${products.length} products on file` : 'Catalog ready for SKUs'}
       </div>
     </div>
   );

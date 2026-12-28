@@ -15,11 +15,14 @@ const defaultSampleOrders = [
 export default function OrdersView({
   orders = [],
   selectedPeriod = 'All time',
+  isAdmin = false,
+  onOrderUpdated,
   onOpenNewOrderModal
 }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [page, setPage] = useState(1);
+  const [updatingOrderId, setUpdatingOrderId] = useState(null);
   const limit = 10;
 
   // Paginated backend state
@@ -88,6 +91,32 @@ export default function OrdersView({
   const effectiveTotalPages = pagedOrders !== null
     ? totalPages
     : Math.max(1, Math.ceil(fallbackFiltered.length / limit));
+
+  const handleStatusChange = async (orderId, nextStatus) => {
+    setUpdatingOrderId(orderId);
+    setPagedOrders((prev) =>
+      prev ? prev.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o)) : prev
+    );
+
+    try {
+      const token = sessionStorage.getItem('omni_token');
+      const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}/status`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (res.ok && onOrderUpdated) {
+        onOrderUpdated();
+      }
+    } catch {
+      // keep optimistic UI update
+    } finally {
+      setUpdatingOrderId(null);
+    }
+  };
 
   const getStatusBadge = (status) => {
     switch ((status || '').toLowerCase()) {
@@ -198,13 +227,29 @@ export default function OrdersView({
                   ₹{parseFloat(order.amount).toLocaleString('en-IN')}
                 </td>
                 <td className="py-3 px-3 text-center">
-                  <span
-                    className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${getStatusBadge(
-                      order.status
-                    )}`}
-                  >
-                    {order.status}
-                  </span>
+                  {isAdmin ? (
+                    <select
+                      value={order.status}
+                      disabled={updatingOrderId === order.id}
+                      onChange={(e) => handleStatusChange(order.id, e.target.value)}
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold border cursor-pointer focus:outline-none focus:ring-2 focus:ring-purple-400 ${getStatusBadge(
+                        order.status
+                      )}`}
+                      title="Update fulfillment status"
+                    >
+                      {['Processing', 'Shipped', 'Delivered', 'Returned', 'Cancelled'].map((s) => (
+                        <option key={s} value={s}>{s}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span
+                      className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${getStatusBadge(
+                        order.status
+                      )}`}
+                    >
+                      {order.status}
+                    </span>
+                  )}
                 </td>
                 <td className="py-3 px-3 text-right text-gray-400 font-medium whitespace-nowrap">
                   {order.date}

@@ -1,7 +1,7 @@
 import React from 'react';
 
-export default function TopDestinations({ destinations = [], onSeeAll }) {
-  // Flag images or circular emojis matching UI.webp
+export default function TopDestinations({ destinations = [], totalOrders = 271, selectedPeriod = 'All time', onSeeAll }) {
+  // Regional distribution fallback matching Indian retail store hubs
   const defaultDestinations = [
     { country: 'Maharashtra', code: 'MH', percentage: 42, color: '#6c5ce7' },
     { country: 'Karnataka', code: 'KA', percentage: 28, color: '#6c5ce7' },
@@ -65,7 +65,7 @@ export default function TopDestinations({ destinations = [], onSeeAll }) {
       </div>
 
       <div className="pt-3 text-[11px] text-gray-400 font-medium">
-        Calculated from 7,412 total orders
+        Calculated from {Number(totalOrders || 0).toLocaleString('en-IN')} orders ({selectedPeriod})
       </div>
     </div>
   );

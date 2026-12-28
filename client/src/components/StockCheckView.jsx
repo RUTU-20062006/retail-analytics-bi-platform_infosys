@@ -1,13 +1,24 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useInventory } from '../context/InventoryContext';
 import { Search, MapPin, AlertTriangle, CheckCircle2, XCircle, RefreshCw, Filter, Layers, Bell } from 'lucide-react';
 
-export default function StockCheckView({ onAlertCreated }) {
+export default function StockCheckView({ restockAlerts = [], onAlertCreated }) {
   const { products, getProductStatus, lowStockCount, outOfStockCount } = useInventory();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [flaggedItems, setFlaggedItems] = useState({});
+
+  useEffect(() => {
+    const pendingMap = {};
+    restockAlerts.forEach((al) => {
+      if ((al.status || 'Pending') === 'Pending') {
+        if (al.product_id) pendingMap[al.product_id] = true;
+        if (al.sku) pendingMap[al.sku] = true;
+      }
+    });
+    setFlaggedItems((prev) => ({ ...pendingMap, ...prev }));
+  }, [restockAlerts]);
 
   const categories = [
     'All',
@@ -195,7 +206,7 @@ export default function StockCheckView({ onAlertCreated }) {
               Store Inventory is Empty
             </h3>
             <p className="text-xs text-gray-500 max-w-md mx-auto mb-3 leading-relaxed">
-              Tables have been kept empty for Milestone 1. Once the Administrator adds products to the catalog, stock availability counts, shelf locations, and reorder alerts will appear here for store associates.
+              Store inventory is currently empty. Once the Administrator adds products to the catalog, stock availability counts, shelf locations, and reorder alerts will appear here for store associates.
             </p>
           </div>
         ) : filteredProducts.length === 0 ? (
@@ -207,7 +218,7 @@ export default function StockCheckView({ onAlertCreated }) {
             {filteredProducts.map((p) => {
               const status = getProductStatus(p);
               const badge = getStatusBadge(status);
-              const isFlagged = flaggedItems[p.id];
+              const isFlagged = Boolean(flaggedItems[p.id] || flaggedItems[p.sku]);
 
               return (
                 <div

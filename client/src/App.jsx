@@ -33,6 +33,7 @@ function DashboardContent() {
   const [overviewData, setOverviewData] = useState(null);
   const [orders, setOrders] = useState([]);
   const [restockAlerts, setRestockAlerts] = useState([]);
+  const [notificationsRead, setNotificationsRead] = useState(false);
 
   // Modals
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -78,12 +79,45 @@ function DashboardContent() {
     fetchData(selectedPeriod);
   }, [selectedPeriod]);
 
+  // Global Ctrl+K / Cmd+K shortcut for Quick Search
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   // When switching to employee, if on an admin-only tab, gently redirect to stock-check
   useEffect(() => {
     if (isEmployee && (activeTab === 'analytics' || activeTab === 'transactions' || activeTab === 'users' || activeTab === 'products')) {
       setActiveTab('stock-check');
     }
   }, [isEmployee, activeTab]);
+
+  // Handle resolving a restock alert (Admin action)
+  const handleResolveAlert = async (alertId) => {
+    setRestockAlerts((prev) =>
+      prev.map((a) => (a.id === alertId ? { ...a, status: 'Restocked' } : a))
+    );
+    try {
+      const token = sessionStorage.getItem('omni_token');
+      await fetch(`/api/alerts/restock/${alertId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ status: 'Restocked' }),
+      });
+      await fetchAlerts();
+    } catch {
+      // optimistic UI already updated
+    }
+  };
 
   // Handle adding order in frontend & sync with PostgreSQL
   const handleAddOrder = async (newOrderData) => {
@@ -94,6 +128,7 @@ function DashboardContent() {
       date: 'Just now'
     };
     setOrders(prev => [fakeOrder, ...prev]);
+    setNotificationsRead(false);
 
     try {
       const token = sessionStorage.getItem('omni_token');
@@ -108,6 +143,7 @@ function DashboardContent() {
       if (res.ok) {
         const saved = await res.json();
         setOrders(prev => [saved, ...prev.filter(o => o.id !== fakeOrder.id)]);
+        await fetchData(selectedPeriod);
       }
     } catch {
       // Offline fallback already updated state
@@ -146,7 +182,12 @@ function DashboardContent() {
           orderCount={overviewData?.kpis?.totalOrders?.value || (orders.length > 0 ? orders.length : 5)}
           onOpenSearch={() => setIsSearchOpen(true)}
           onOpenNotifications={() => setIsNotificationsOpen(true)}
-          unreadCount={(restockAlerts.length || 1) + 2}
+          unreadCount={
+            notificationsRead
+              ? 0
+              : restockAlerts.filter((a) => (a.status || 'Pending') === 'Pending').length +
+                Math.min(3, (overviewData?.lastActivity || []).length || 2)
+          }
         />
 
         {/* Subheader with title and export */}
@@ -200,7 +241,9 @@ function DashboardContent() {
                   kpis={overviewData?.kpis}
                   totalRevenue={totalRevenue}
                   lastActivity={overviewData?.lastActivity}
-                  onSeeAllActivity={() => setActiveTab('users')}
+                  salesAnalytics={overviewData?.salesAnalytics}
+                  onSeeAllActivity={() => setActiveTab(isAdmin ? 'users' : 'orders')}
+                  onViewOrders={() => setActiveTab('orders')}
                 />
 
                 {/* Row 2: Top Destinations, Sales Analytics Stacked Chart, Product Sales Table */}
@@ -209,6 +252,8 @@ function DashboardContent() {
                   <div className="lg:col-span-3">
                     <TopDestinations
                       destinations={overviewData?.topDestinations}
+                      totalOrders={overviewData?.kpis?.totalOrders?.value || orders.length}
+                      selectedPeriod={selectedPeriod}
                       onSeeAll={() => setActiveTab('shipping')}
                     />
                   </div>
@@ -231,7 +276,15 @@ function DashboardContent() {
               </div>
             )}
 
-            {activeTab === 'stock-check' && <StockCheckView onAlertCreated={fetchAlerts} />}
+            {activeTab === 'stock-check' && (
+              <StockCheckView
+                restockAlerts={restockAlerts}
+                onAlertCreated={() => {
+                  setNotificationsRead(false);
+                  fetchAlerts();
+                }}
+              />
+            )}
 
             {activeTab === 'products' && (
               <ProductsView
@@ -239,19 +292,23 @@ function DashboardContent() {
               />
             )}
 
-            {activeTab === 'analytics' && <AnalyticsView selectedPeriod={selectedPeriod} />}
+            {activeTab === 'analytics' && (
+              <AnalyticsView selectedPeriod={selectedPeriod} overviewData={overviewData} />
+            )}
 
             {activeTab === 'orders' && (
               <OrdersView
                 orders={orders.length > 0 ? orders : []}
                 selectedPeriod={selectedPeriod}
+                isAdmin={isAdmin}
+                onOrderUpdated={() => fetchData(selectedPeriod)}
                 onOpenNewOrderModal={() => setIsNewOrderOpen(true)}
               />
             )}
 
-            {activeTab === 'transactions' && <TransactionsView />}
+            {activeTab === 'transactions' && <TransactionsView orders={orders} />}
 
-            {activeTab === 'shipping' && <ShippingView />}
+            {activeTab === 'shipping' && <ShippingView orders={orders} />}
 
             {activeTab === 'users' && <UsersView />}
           </>
@@ -264,7 +321,13 @@ function DashboardContent() {
         onClose={() => setIsNotificationsOpen(false)}
         activities={overviewData?.lastActivity || []}
         restockAlerts={restockAlerts}
-        onClear={() => setIsNotificationsOpen(false)}
+        isAdmin={isAdmin}
+        isMarkedRead={notificationsRead}
+        onResolveAlert={handleResolveAlert}
+        onClear={() => {
+          setNotificationsRead(true);
+          setIsNotificationsOpen(false);
+        }}
       />
 
       <SearchModal
@@ -272,6 +335,7 @@ function DashboardContent() {
         onClose={() => setIsSearchOpen(false)}
         products={products}
         orders={orders}
+        isAdmin={isAdmin}
         onSelectTab={(tab) => setActiveTab(tab)}
       />
 

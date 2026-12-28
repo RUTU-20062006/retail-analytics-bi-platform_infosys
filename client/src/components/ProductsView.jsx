@@ -204,7 +204,7 @@ export default function ProductsView({ onOpenNewProductModal }) {
               Product Catalog is Empty
             </h3>
             <p className="text-xs text-gray-500 max-w-md mx-auto mb-5 leading-relaxed">
-              Tables have been kept clean for Milestone 1 so you can show live progress. Click the button below to register your first product SKU with price, stock, and reorder levels.
+              Your retail catalog currently has no SKUs listed. Click the button below to register your first product SKU with price, stock, and reorder levels.
             </p>
             {isAdmin && (
               <button

@@ -1,15 +1,40 @@
 import React from 'react';
-import { CreditCard, ArrowDownLeft, ShieldCheck, CheckCircle } from 'lucide-react';
+import { CreditCard, ShieldCheck } from 'lucide-react';
 
-export default function TransactionsView() {
-  const transactions = [
-    { id: 'TXN-884912', order: 'ORD-7421', method: 'UPI / Google Pay', customer: 'Rahul Verma', amount: 24999.00, fee: 49.00, status: 'Completed', date: 'Nov 18, 18:24' },
-    { id: 'TXN-884911', order: 'ORD-7420', method: 'PhonePe', customer: 'Sneha Kulkarni', amount: 2499.00, fee: 5.00, status: 'Completed', date: 'Nov 18, 18:12' },
-    { id: 'TXN-884910', order: 'ORD-7419', method: 'Razorpay PG', customer: 'Rohan Mehta', amount: 6499.00, fee: 13.00, status: 'Completed', date: 'Nov 18, 17:30' },
-    { id: 'TXN-884909', order: 'ORD-7418', method: 'Paytm UPI', customer: 'Pooja Deshmukh', amount: 899.00, fee: 2.00, status: 'Completed', date: 'Nov 18, 15:45' },
-    { id: 'TXN-884908', order: 'ORD-7417', method: 'HDFC NetBanking', customer: 'Arjun Nair', amount: 1499.00, fee: 3.00, status: 'Processing', date: 'Nov 18, 12:10' },
-    { id: 'TXN-884907', order: 'ORD-7416', method: 'ICICI Credit Card', customer: 'Neha Gupta', amount: 3999.00, fee: 8.00, status: 'Completed', date: 'Nov 17, 21:05' },
+export default function TransactionsView({ orders = [] }) {
+  const paymentMethods = ['UPI / Google Pay', 'PhonePe UPI', 'Razorpay PG', 'Paytm UPI', 'HDFC NetBanking', 'ICICI Credit Card'];
+
+  const fallbackTransactions = [
+    { id: 'TXN-884912', order: 'ORD-26120', method: 'UPI / Google Pay', customer: 'Rahul Verma', amount: 24999.00, fee: 49.00, status: 'Completed', date: 'Today' },
+    { id: 'TXN-884911', order: 'ORD-26119', method: 'PhonePe UPI', customer: 'Sneha Kulkarni', amount: 8999.00, fee: 18.00, status: 'Processing', date: 'Today' },
+    { id: 'TXN-884910', order: 'ORD-26118', method: 'Razorpay PG', customer: 'Rohan Mehta', amount: 4998.00, fee: 10.00, status: 'Completed', date: '1 day ago' },
+    { id: 'TXN-884909', order: 'ORD-26117', method: 'Paytm UPI', customer: 'Pooja Deshmukh', amount: 1798.00, fee: 4.00, status: 'Completed', date: '2 days ago' },
+    { id: 'TXN-884908', order: 'ORD-26116', method: 'HDFC NetBanking', customer: 'Arjun Nair', amount: 1999.00, fee: 4.00, status: 'Completed', date: '3 days ago' },
+    { id: 'TXN-884907', order: 'ORD-26115', method: 'ICICI Credit Card', customer: 'Neha Gupta', amount: 6999.00, fee: 14.00, status: 'Completed', date: '4 days ago' },
   ];
+
+  const transactions = orders.length > 0
+    ? orders.slice(0, 10).map((ord, idx) => {
+        const gross = Number(ord.amount) || 0;
+        const fee = Math.max(1, Math.round(gross * 0.002));
+        const stLower = (ord.status || '').toLowerCase();
+        const txnStatus = stLower === 'returned' || stLower === 'cancelled'
+          ? 'Refunded'
+          : stLower === 'processing' || stLower === 'pending'
+          ? 'Processing'
+          : 'Completed';
+        return {
+          id: `TXN-${String(ord.id || '').replace(/\D/g, '').slice(-6) || 884900 + idx}`,
+          order: ord.id,
+          method: paymentMethods[idx % paymentMethods.length],
+          customer: ord.customer,
+          amount: gross,
+          fee,
+          status: txnStatus,
+          date: ord.date || 'Recent',
+        };
+      })
+    : fallbackTransactions;
 
   return (
     <div className="bg-[#f5f7fc] rounded-[26px] p-6 animate-fade-in">
@@ -66,7 +91,15 @@ export default function TransactionsView() {
                     ₹{parseFloat(net).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </td>
                   <td className="py-3 px-3 text-center">
-                    <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                    <span
+                      className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        txn.status === 'Refunded'
+                          ? 'bg-rose-100 text-rose-800'
+                          : txn.status === 'Processing'
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-emerald-100 text-emerald-800'
+                      }`}
+                    >
                       {txn.status}
                     </span>
                   </td>

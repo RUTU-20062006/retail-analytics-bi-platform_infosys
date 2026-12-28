@@ -1,14 +1,38 @@
 import React from 'react';
-import { Truck, Navigation, CheckCircle2, Clock } from 'lucide-react';
+import { Truck, Navigation, Clock } from 'lucide-react';
 
-export default function ShippingView() {
-  const shipments = [
-    { trackingId: 'TRK-982143', carrier: 'BlueDart Express', orderId: 'ORD-7421', destination: 'Bengaluru, Karnataka', eta: 'Delivered', status: 'Delivered', progress: 100 },
-    { trackingId: 'TRK-982142', carrier: 'Delhivery Air', orderId: 'ORD-7420', destination: 'Mumbai, Maharashtra', eta: 'Tomorrow, 2:00 PM', status: 'In Transit', progress: 75 },
-    { trackingId: 'TRK-982141', carrier: 'DTDC Priority', orderId: 'ORD-7419', destination: 'Delhi NCR', eta: 'Nov 20, 2026', status: 'Dispatched', progress: 45 },
-    { trackingId: 'TRK-982140', carrier: 'Shadowfax Express', orderId: 'ORD-7418', destination: 'Pune, Maharashtra', eta: 'Delivered', status: 'Delivered', progress: 100 },
-    { trackingId: 'TRK-982139', carrier: 'Ekart Logistics', orderId: 'ORD-7417', destination: 'Hyderabad, Telangana', eta: 'Nov 21, 2026', status: 'Processing', progress: 20 },
+export default function ShippingView({ orders = [] }) {
+  const carriers = ['BlueDart Express', 'Delhivery Air', 'DTDC Priority', 'Shadowfax Express', 'Ekart Logistics'];
+
+  const defaultShipments = [
+    { trackingId: 'TRK-982143', carrier: 'BlueDart Express', orderId: 'ORD-26120', destination: 'Bengaluru, Karnataka', eta: 'Delivered', status: 'Delivered', progress: 100 },
+    { trackingId: 'TRK-982142', carrier: 'Delhivery Air', orderId: 'ORD-26119', destination: 'Mumbai, Maharashtra', eta: 'Tomorrow, 2:00 PM', status: 'Processing', progress: 30 },
+    { trackingId: 'TRK-982141', carrier: 'DTDC Priority', orderId: 'ORD-26118', destination: 'Delhi NCR', eta: 'In Transit', status: 'In Transit', progress: 75 },
+    { trackingId: 'TRK-982140', carrier: 'Shadowfax Express', orderId: 'ORD-26117', destination: 'Pune, Maharashtra', eta: 'Delivered', status: 'Delivered', progress: 100 },
+    { trackingId: 'TRK-982139', carrier: 'Ekart Logistics', orderId: 'ORD-26115', destination: 'Chennai, Tamil Nadu', eta: 'Dispatched', status: 'In Transit', progress: 65 },
   ];
+
+  const activeOrderShipments = orders
+    .filter((o) => (o.status || '').toLowerCase() !== 'returned' && (o.status || '').toLowerCase() !== 'cancelled')
+    .slice(0, 6)
+    .map((o, idx) => {
+      const stLower = (o.status || '').toLowerCase();
+      const status = stLower === 'delivered' ? 'Delivered' : stLower === 'shipped' ? 'In Transit' : 'Processing';
+      const progress = status === 'Delivered' ? 100 : status === 'In Transit' ? 75 : 25;
+      const eta = status === 'Delivered' ? 'Delivered' : status === 'In Transit' ? 'Tomorrow, 2:00 PM' : 'Dispatching within 24h';
+      const digits = String(o.id || '').replace(/\D/g, '').slice(-5) || String(98210 + idx);
+      return {
+        trackingId: `TRK-${digits}`,
+        carrier: carriers[idx % carriers.length],
+        orderId: o.id,
+        destination: o.destination || 'Bengaluru, Karnataka',
+        eta,
+        status,
+        progress,
+      };
+    });
+
+  const shipments = activeOrderShipments.length > 0 ? activeOrderShipments : defaultShipments;
 
   return (
     <div className="bg-[#f5f7fc] rounded-[26px] p-6 animate-fade-in">

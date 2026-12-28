@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { Search, Bell, LogOut, ArrowLeftRight, Sun, Moon } from 'lucide-react';
+import { Search, Bell, LogOut, ArrowLeftRight, Sun, Moon, BarChart3 } from 'lucide-react';
 
 export default function Navbar({
   activeTab,
@@ -43,12 +43,9 @@ export default function Navbar({
       <div className="flex items-center gap-3">
         <div
           onClick={() => setActiveTab('overview')}
-          className="w-11 h-11 rounded-2xl bg-[#6c5ce7] flex items-center justify-center text-white shadow-md shadow-purple-200 cursor-pointer transition-transform hover:scale-105"
+          className="w-11 h-11 rounded-2xl bg-[#6c5ce7] flex items-center justify-center text-white shadow-md shadow-purple-200 dark:shadow-purple-950/40 cursor-pointer transition-transform hover:scale-105"
         >
-          {/* Barbell / Dumbbell icon */}
-          <svg className="w-6 h-6 fill-current" viewBox="0 0 24 24">
-            <path d="M4 8h2v8H4zm14 0h2v8h-2zM2 10h2v4H2zm18 0h2v4h-2zM7 11h10v2H7z" />
-          </svg>
+          <BarChart3 className="w-6 h-6" />
         </div>
         <div>
           <div className="flex items-center gap-2">

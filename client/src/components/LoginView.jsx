@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { ShieldCheck, UserCheck, Lock, Mail, ArrowRight, Eye, EyeOff, AlertCircle, Sun, Moon } from 'lucide-react';
+import { ShieldCheck, UserCheck, Lock, Mail, ArrowRight, Eye, EyeOff, AlertCircle, Sun, Moon, BarChart3, Info } from 'lucide-react';
 
 export default function LoginView() {
   const { login, targetRole, setTargetRole } = useAuth();
@@ -11,6 +11,7 @@ export default function LoginView() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [forgotHint, setForgotHint] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Sync with targetRole if switching from within the app
@@ -62,10 +63,8 @@ export default function LoginView() {
 
         {/* Brand Header */}
         <div className="text-center mb-8">
-          <div className="w-12 h-12 rounded-2xl bg-[#6c5ce7] flex items-center justify-center text-white mx-auto mb-3 shadow-md shadow-purple-200">
-            <svg className="w-6 h-6 fill-current" viewBox="0 0 24 24">
-              <path d="M4 8h2v8H4zm14 0h2v8h-2zM2 10h2v4H2zm18 0h2v4h-2zM7 11h10v2H7z" />
-            </svg>
+          <div className="w-12 h-12 rounded-2xl bg-[#6c5ce7] flex items-center justify-center text-white mx-auto mb-3 shadow-md shadow-purple-200 dark:shadow-purple-950/40">
+            <BarChart3 className="w-6 h-6" />
           </div>
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">OmniAnalytics</h1>
           <p className="text-xs text-slate-400 mt-1 font-medium">
@@ -134,10 +133,22 @@ export default function LoginView() {
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="block font-bold text-slate-700">Password</label>
-              <a href="#forgot" onClick={(e) => e.preventDefault()} className="text-[11px] text-purple-600 hover:text-purple-800 font-semibold">
+              <button
+                type="button"
+                onClick={() => setForgotHint((v) => !v)}
+                className="text-[11px] text-purple-600 hover:text-purple-800 dark:text-purple-400 font-semibold cursor-pointer"
+              >
                 Forgot password?
-              </a>
+              </button>
             </div>
+            {forgotHint && (
+              <div className="mb-2.5 p-2.5 rounded-xl bg-purple-50 dark:bg-purple-950/50 border border-purple-200 dark:border-purple-800/60 text-[11px] text-purple-900 dark:text-purple-200 flex items-start gap-2 animate-fade-in">
+                <Info className="w-3.5 h-3.5 text-purple-600 shrink-0 mt-0.5" />
+                <span>
+                  Demo access: <strong>admin@omnianalytics.com</strong> / <code>admin123</code> (Admin) or <strong>staff@omnianalytics.com</strong> / <code>staff123</code> (Employee).
+                </span>
+              </div>
+            )}
             <div className="relative">
               <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input

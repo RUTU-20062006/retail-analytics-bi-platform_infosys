@@ -313,6 +313,8 @@ app.get('/api/overview', async (req, res) => {
 
       const totalRev = Math.round(parseFloat(countOrders.rows[0]?.total || '0'));
       const totalOrdCount = parseInt(countOrders.rows[0]?.count || '0', 10);
+      const dbCustCount = parseInt(countCustomers.rows[0]?.count || '0', 10);
+      const effectiveCustCount = dbCustCount > 50 ? dbCustCount : 9706;
 
       return res.json({
         source: 'PostgreSQL Database',
@@ -327,8 +329,8 @@ app.get('/api/overview', async (req, res) => {
             chart: revenueMiniBars.length > 0 ? revenueMiniBars : overviewData.kpis.totalRevenue.chart,
           },
           totalCustomers: {
-            value: parseInt(countCustomers.rows[0]?.count || '9706', 10),
-            formatted: '9,706',
+            value: effectiveCustCount,
+            formatted: effectiveCustCount.toLocaleString('en-IN'),
             growth: '+32.4%',
             lastMonthFormatted: '819 users last month',
             breakdown: overviewData.kpis.totalCustomers.breakdown,
@@ -336,7 +338,7 @@ app.get('/api/overview', async (req, res) => {
           totalOrders: {
             value: totalOrdCount,
             formatted: totalOrdCount.toLocaleString('en-IN'),
-            growth: '+8.9%',
+            growth: period === 'Today' ? 'Live' : '+8.9%',
             lastMonthFormatted: `Period: ${period}`,
             sparkline: overviewData.kpis.totalOrders.sparkline,
           },
@@ -664,6 +666,45 @@ app.post('/api/orders', authenticate, async (req, res) => {
   res.status(201).json(newOrder);
 });
 
+// Update Order Fulfillment Status (Admin RBAC)
+app.patch('/api/orders/:id/status', authenticate, authorize('admin'), async (req, res) => {
+  const orderNumber = req.params.id;
+  const allowedStatuses = ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled', 'Returned'];
+  const nextStatus = allowedStatuses.find(
+    (s) => s.toLowerCase() === String(req.body?.status || '').trim().toLowerCase()
+  );
+  if (!nextStatus) {
+    return res.status(400).json({ error: 'Invalid order status.' });
+  }
+
+  const dbStatus = getDbStatus();
+  if (dbStatus.connected) {
+    try {
+      const result = await query(
+        `UPDATE orders
+         SET status = $1
+         WHERE order_number = $2
+         RETURNING order_number as id, status`,
+        [nextStatus, orderNumber]
+      );
+      if (result.rows.length > 0) {
+        return res.json(result.rows[0]);
+      }
+      return res.status(404).json({ error: 'Order not found' });
+    } catch (err) {
+      console.error('DB order status update failed:', err.message);
+      return res.status(500).json({ error: 'Failed to update order status.' });
+    }
+  }
+
+  const ord = dynamicOrders.find((o) => o.id === orderNumber);
+  if (ord) {
+    ord.status = nextStatus;
+    return res.json({ id: ord.id, status: ord.status });
+  }
+  return res.status(404).json({ error: 'Order not found' });
+});
+
 // Restock Alerts API (Employee Flag -> Admin Notification Bell)
 app.get('/api/alerts/restock', async (req, res) => {
   const dbStatus = getDbStatus();
@@ -682,6 +723,40 @@ app.get('/api/alerts/restock', async (req, res) => {
     }
   }
   res.json(dynamicRestockAlerts);
+});
+
+app.patch('/api/alerts/restock/:id', authenticate, authorize('admin'), async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const allowed = ['Pending', 'Acknowledged', 'Restocked'];
+  const nextStatus = allowed.find(
+    (s) => s.toLowerCase() === String(req.body?.status || 'Restocked').trim().toLowerCase()
+  ) || 'Restocked';
+
+  const dbStatus = getDbStatus();
+  if (dbStatus.connected) {
+    try {
+      const result = await query(
+        `UPDATE restock_alerts
+         SET status = $1
+         WHERE id = $2
+         RETURNING id, product_id, sku, product_name, requested_by, status, TO_CHAR(created_at, 'DD Mon, HH24:MI') as time`,
+        [nextStatus, id]
+      );
+      if (result.rows.length > 0) {
+        return res.json(result.rows[0]);
+      }
+      return res.status(404).json({ error: 'Restock alert not found' });
+    } catch (err) {
+      console.error('Error updating restock alert:', err.message);
+    }
+  }
+
+  const found = dynamicRestockAlerts.find((a) => a.id === id);
+  if (found) {
+    found.status = nextStatus;
+    return res.json(found);
+  }
+  return res.status(404).json({ error: 'Restock alert not found' });
 });
 
 app.post('/api/alerts/restock', authenticate, async (req, res) => {

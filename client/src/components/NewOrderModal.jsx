@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, ShoppingBag } from 'lucide-react';
 
 export default function NewOrderModal({
@@ -9,24 +9,33 @@ export default function NewOrderModal({
 }) {
   const [customer, setCustomer] = useState('');
   const [email, setEmail] = useState('');
-  const [item, setItem] = useState(products[0]?.name || 'Sony WH-1000XM5 Wireless Headphones');
-  const [amount, setAmount] = useState(products[0]?.price || 24999);
+  const [item, setItem] = useState(products[0]?.name || 'Wireless Noise-Canceling Earbuds');
+  const [amount, setAmount] = useState(products[0]?.price || 9999);
   const [destination, setDestination] = useState('Karnataka (Bengaluru)');
+
+  useEffect(() => {
+    if (isOpen && products.length > 0 && !products.some((p) => p.name === item)) {
+      setItem(products[0].name);
+      setAmount(products[0].price);
+    }
+  }, [isOpen, products]);
 
   if (!isOpen) return null;
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!customer) return;
+    if (!customer.trim()) return;
 
     onAddOrder({
-      customer,
-      email: email || `${customer.toLowerCase().replace(/\s+/g, '.')}@gmail.com`,
+      customer: customer.trim(),
+      email: email.trim() || `${customer.trim().toLowerCase().replace(/\s+/g, '.')}@gmail.com`,
       item,
-      amount: parseFloat(amount),
+      amount: Math.max(1, parseFloat(amount) || 0),
       destination,
     });
 
+    setCustomer('');
+    setEmail('');
     onClose();
   };
 

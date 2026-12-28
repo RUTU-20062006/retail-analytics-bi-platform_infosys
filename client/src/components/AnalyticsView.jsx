@@ -2,9 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { useInventory } from '../context/InventoryContext';
 import { TrendingUp, Zap, Database, Cpu } from 'lucide-react';
 
-export default function AnalyticsView({ selectedPeriod = 'All time' }) {
+export default function AnalyticsView({ selectedPeriod = 'All time', overviewData = null }) {
   const { categorySummary, totalRevenue, grossMarginPct, totalSKUs, totalStockUnits } = useInventory();
   const [mlForecast, setMlForecast] = useState(null);
+
+  const periodRevenue = overviewData?.kpis?.totalRevenue?.value ?? totalRevenue;
+  const periodOrderCount = overviewData?.kpis?.totalOrders?.value ?? 0;
 
   useEffect(() => {
     fetch(`/api/analytics/forecast?period=${encodeURIComponent(selectedPeriod)}`)
@@ -96,12 +99,14 @@ export default function AnalyticsView({ selectedPeriod = 'All time' }) {
         </div>
 
         <div className="bg-[#f5f7fc] rounded-[24px] p-5">
-          <span className="text-xs font-semibold text-gray-500">Live Store Sales</span>
+          <span className="text-xs font-semibold text-gray-500">Live Store Sales ({selectedPeriod})</span>
           <div className="flex items-center gap-2 mt-1">
-            <span className="text-2xl font-bold text-gray-900">₹{totalRevenue.toLocaleString('en-IN')}</span>
+            <span className="text-2xl font-bold text-gray-900">₹{Number(periodRevenue).toLocaleString('en-IN')}</span>
             <span className="bg-emerald-100 text-emerald-800 text-[11px] font-bold px-2 py-0.5 rounded-full">Live</span>
           </div>
-          <p className="text-xs text-gray-400 mt-1">{totalSKUs} SKUs tracked in PostgreSQL</p>
+          <p className="text-xs text-gray-400 mt-1">
+            {periodOrderCount > 0 ? `${periodOrderCount.toLocaleString('en-IN')} orders • ` : ''}{totalSKUs} active SKUs tracked
+          </p>
         </div>
 
         <div className="bg-[#f5f7fc] rounded-[24px] p-5">
